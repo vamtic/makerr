@@ -30,3 +30,9 @@ updates:
       actions-all:
         patterns:
           - "*"
+    ignore:
+      # Dependabot treats this action's tags as versions, and tags exist for
+      # toolchain releases that have not shipped (e.g. 1.120.0, which every
+      # job failed to download in Nov 2026). The pin in ci.yml is bumped by
+      # hand to the latest stable release instead.
+      - dependency-name: "dtolnay/rust-toolchain"
