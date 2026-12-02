@@ -36,3 +36,8 @@ updates:
       # job failed to download in Nov 2026). The pin in ci.yml is bumped by
       # hand to the latest stable release instead.
       - dependency-name: "dtolnay/rust-toolchain"
+      # v2.0.0/v2.0.1 pipe apt's stderr (the runner's needrestart summary) into
+      # ::error:: commands, so every cache-miss run shows ~6 failure-level
+      # annotations per job while the jobs pass. Revisit once that is fixed.
+      - dependency-name: "awalsh128/cache-apt-pkgs-action"
+        versions: ["2.x"]
