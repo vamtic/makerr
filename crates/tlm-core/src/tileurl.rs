@@ -113,6 +113,22 @@ mod tests {
     }
 
     #[test]
+    fn pixelstates_base_frame() {
+        assert_eq!(
+            build("pixelstates.fun/backups", "0", "20000103", "", 132, 74),
+            "https://pixelstates.fun/backups/2000/01/03/0/tiles/132/74.png"
+        );
+    }
+
+    #[test]
+    fn pixelstates_timestamped_frame() {
+        assert_eq!(
+            build("pixelstates.fun/backups", "0", "20000103", "0022", 132, 74),
+            "https://pixelstates.fun/backups/2000/01/03/0/0022/132/74.png"
+        );
+    }
+
+    #[test]
     fn pixmap_base_frame_uses_0000() {
         assert_eq!(
             build("pixmap.fun/history/chunk", "0", "20000103", "", 157, 73),

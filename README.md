@@ -8,7 +8,7 @@
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey.svg)](#installation)
 
 > **Turn pixel-art canvas history into timelapse videos.**
-> Pick a canvas (PixelPlanet, PixelYa, PixMap, PXU…), select a region and a date
+> Pick a canvas (PixelPlanet, PixelYa, PixMap, PXU, PixelStates…), select a region and a date
 > range, and let the app download tiles and encode them to MP4, MKV, WebM, MOV
 > or AVI via ffmpeg. Available as a **desktop GUI** and a **headless CLI**.
 
@@ -65,7 +65,7 @@ CI pipelines.
 <details open>
 <summary><strong>Acquisition &amp; caching</strong></summary>
 
-- 📦 Multi-server support with presets (PixelPlanet, PixelYa, PixMap, PXU…) and custom domains
+- 📦 Multi-server support with presets (PixelPlanet, PixelYa, PixMap, PXU, PixelStates…) and custom domains
 - 🔀 Fully async tile downloads (HTTP/2, connection pooling) with multi-frame prefetching
 - 💾 Packed `cache.redb` tile store; legacy loose-file caches migrate automatically
 - 🧹 Configurable retention with automatic pruning and instant cache stats

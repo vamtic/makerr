@@ -2617,8 +2617,12 @@ mod tests {
             preset_index_for("pixuniverse.fun", "pixuniverse.fun/backupdata"),
             3
         );
+        assert_eq!(
+            preset_index_for("pixelstates.fun", "pixelstates.fun/backups"),
+            4
+        );
         // Custom
-        assert_eq!(preset_index_for("mycustom.domain", "custom.storage"), 4);
+        assert_eq!(preset_index_for("mycustom.domain", "custom.storage"), 5);
     }
 
     #[test]

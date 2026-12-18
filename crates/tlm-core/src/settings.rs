@@ -271,6 +271,7 @@ pub const PRESETS: &[(&str, &str, &str)] = &[
     ("PixelYa", "pixelya.fun", "storage.pixelya.fun/history"),
     ("PixMap", "pixmap.fun", "pixmap.fun/history/chunk"),
     ("PXU", "pixuniverse.fun", "pixuniverse.fun/backupdata"),
+    ("PixelStates", "pixelstates.fun", "pixelstates.fun/backups"),
 ];
 
 /// The storage base belonging to a preset domain, if `domain` names one.
@@ -1036,6 +1037,10 @@ mod tests {
             PRESETS[3],
             ("PXU", "pixuniverse.fun", "pixuniverse.fun/backupdata")
         );
+        assert_eq!(
+            PRESETS[4],
+            ("PixelStates", "pixelstates.fun", "pixelstates.fun/backups")
+        );
     }
 
     #[test]
@@ -1047,6 +1052,10 @@ mod tests {
         assert_eq!(
             preset_storage_for_domain("  PIXELPLANET.FUN "),
             Some("storage.gs-os.com")
+        );
+        assert_eq!(
+            preset_storage_for_domain("pixelstates.fun"),
+            Some("pixelstates.fun/backups")
         );
         assert_eq!(preset_storage_for_domain("custom.example.com"), None);
     }

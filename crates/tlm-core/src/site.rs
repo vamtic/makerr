@@ -12,7 +12,7 @@ pub const CHUNK_PX: i64 = 256;
 /// `/api/me` shape (PixelYa, PXU, …):  `{ …, "canvases": { id: { "title", … } } }`
 /// `/api/canvases` shape (PixMap):     `{ "canvases": { id: { "name", … } }, … }`
 pub fn uses_canvases_api(domain: &str) -> bool {
-    domain == "pixelplanet.fun" || domain == "pixmap.fun"
+    domain == "pixelplanet.fun" || domain == "pixmap.fun" || domain == "pixelstates.fun"
 }
 
 /// PixMap exposes snapshot history as a JSON object under `/history/snapshots`,
@@ -110,6 +110,7 @@ mod tests {
     fn canvases_api_endpoint_selection() {
         assert!(uses_canvases_api("pixelplanet.fun"));
         assert!(uses_canvases_api("pixmap.fun"));
+        assert!(uses_canvases_api("pixelstates.fun"));
         assert!(!uses_canvases_api("pixelya.fun"));
         assert!(!uses_canvases_api("pixuniverse.fun"));
         assert!(!uses_canvases_api("custom.example.com"));
@@ -146,10 +147,15 @@ mod tests {
         assert!(uses_snapshots_history_api("pixmap.fun"));
         assert!(!uses_snapshots_history_api("pixelplanet.fun"));
         assert!(!uses_snapshots_history_api("pixelya.fun"));
+        assert!(!uses_snapshots_history_api("pixelstates.fun"));
 
         assert_eq!(
             history_url("pixmap.fun", "20000103", "0"),
             "https://pixmap.fun/history/snapshots/0?day=20000103"
+        );
+        assert_eq!(
+            history_url("pixelstates.fun", "20000103", "0"),
+            "https://pixelstates.fun/history?day=20000103&id=0"
         );
         assert_eq!(
             history_url("pixelplanet.fun", "20000103", "abc"),
