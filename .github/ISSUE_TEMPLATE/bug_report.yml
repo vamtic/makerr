@@ -82,7 +82,7 @@ body:
     attributes:
       label: Version / commit
       description: Release tag, or the output of `git rev-parse --short HEAD`.
-      placeholder: "2.0.0 / 2f41cda"
+      placeholder: "2.0.1 / 2f41cda"
     validations:
       required: true
 
