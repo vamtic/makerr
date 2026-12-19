@@ -921,7 +921,8 @@ impl AppState {
             return;
         }
         let out_dir = PathBuf::from(&self.output_folder);
-        if !out_dir.exists() {
+        let layout = tlm_core::layout::OutputLayout::new(&out_dir);
+        if !tlm_core::layout::dir_has_frames(&layout.frames_dir_for_compile()) {
             self.log_line(LogLevel::Error, t("no_frames_found"));
             return;
         }
@@ -1222,6 +1223,7 @@ fn apply_studio_draft(ui: &AppWindow, d: &mut Settings) {
         _ => SocialPreset::Source,
     };
     d.audio_path = ui.get_draft_audio_path().to_string();
+    d.video_name_template = ui.get_draft_video_name_template().to_string();
 }
 
 fn sync_ui_state(ui: &AppWindow, state: &AppState) {
@@ -1392,6 +1394,7 @@ fn sync_ui_state(ui: &AppWindow, state: &AppState) {
             LinkMode::Soft => 2,
             LinkMode::Copy => 3,
         });
+        ui.set_draft_video_name_template(state.settings.video_name_template.clone().into());
         ui.set_draft_output_format(match state.settings.output_format {
             OutputFormat::Mp4 => 0,
             OutputFormat::Mkv => 1,
@@ -1561,6 +1564,7 @@ fn sync_i18n(ui: &AppWindow) {
     ui.set_str_frame_skip(t("frame_skip").into());
     ui.set_str_link_mode(t("link_mode").into());
     ui.set_str_output_format(t("output_format").into());
+    ui.set_str_video_name_template(t("video_name_template").into());
     ui.set_str_fps(t("fps").into());
     ui.set_str_video_codec(t("video_codec").into());
     ui.set_str_hw_accel(t("hardware_acceleration").into());
@@ -1602,6 +1606,7 @@ fn sync_i18n(ui: &AppWindow) {
     ui.set_desc_frame_skip(t("desc_frame_skip").into());
     ui.set_desc_link_mode(t("desc_link_mode").into());
     ui.set_desc_output_format(t("desc_output_format").into());
+    ui.set_desc_video_name_template(t("desc_video_name_template").into());
     ui.set_desc_fps(t("desc_fps").into());
     ui.set_desc_video_codec(t("desc_video_codec").into());
     ui.set_desc_hw_accel(t("desc_hardware_acceleration").into());

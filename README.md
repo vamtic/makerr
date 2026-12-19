@@ -250,6 +250,8 @@ timelapse run ... --frames-only      # write a PNG sequence instead of streaming
 timelapse run ... --no-stream        # same, but keep the normal frame pipeline
 timelapse run ... --save-frames      # keep t*.png files (the default)
 timelapse run ... --no-save-frames   # stream only, discard the frames afterwards
+timelapse run ... --name-template "timelapse_{date}_{time}"  # finished video name
+                                                             # ({date}, {time}, {start}, {end}, {canvas})
 timelapse run ... --timestamps --progress-bar --watermark "My Faction"
 timelapse run ... --camera zoom_out  # none | zoom_out | zoom_in | pan_lr | pan_rl
 timelapse run ... --audio soundtrack.mp3
@@ -266,6 +268,13 @@ the frames; `--frames-only`, `--no-stream` and `--resume` switch to a
 PNG-sequence-first run (the resumable artefact). `--save-frames` is still
 accepted for compatibility.
 
+`--out` (and the GUI's Output folder) is the output root. Finished videos go
+into `videos/`, while `t*.png` frames, `metadata.json` and partial encoder
+files stay in `temp/` (PNG frames are only written there when the settings ask
+for frames to be saved). Existing videos are never overwritten: a name
+collision gets a `_2`, `_3`, … suffix. Files left directly in the output root
+by older versions are not touched.
+
 **Exit codes:** `0` success · `1` cancelled/failed · `2` invalid input.
 
 During a run it prints progress and status to stdout:
@@ -273,7 +282,7 @@ During a run it prints progress and status to stdout:
 ```text
 [status] Processing: 2000-01-03
 [progress] 42/120
-Done: out/timelapse.mp4 (350 frames, 2m 11s total)
+Done: out/videos/timelapse_20000107_183000.mp4 (350 frames, 2m 11s total)
 ```
 
 ### CLI subcommands
@@ -283,7 +292,7 @@ Done: out/timelapse.mp4 (350 frames, 2m 11s total)
 | `run` | Download frames and encode a timelapse video |
 | `list-canvases` | List canvases (`--domain pixmap.fun`) |
 | `preview` | Render a single day to PNG (e.g. `--day 2000-01-02 -o preview.png`) |
-| `relink` | Turn duplicate frames into links (`--out out/`) |
+| `relink` | Turn duplicate frames into links (`--out` is the output root, or the `temp/` frame folder) |
 | `cache-stats` | Show tile-cache statistics |
 | `clear-cache` | Remove cached tiles |
 | `prune-cache` | Prune tiles older than `--days N` |
@@ -344,7 +353,8 @@ imported automatically when the V2 file does not exist yet.
 | `link_mode` | `auto` / `hard` / `soft` / `copy` for unchanged frames |
 | `preview_limit` | Max tiles shown in the preview |
 | `stream_video` | Stream RGBA frames to ffmpeg (`true` by default) |
-| `save_png_sequence` | Keep `t*.png` frames while streaming (`true` by default) |
+| `save_png_sequence` | Keep `t*.png` frames in `temp/` while streaming (`true` by default) |
+| `video_name_template` | Finished video filename template, e.g. `timelapse_{date}_{time}` (placeholders `{date}`, `{time}`, `{start}`, `{end}`, `{canvas}`; extension comes from the output format) |
 | `show_timestamp` | Burn the animated date/time clock into frames |
 | `timestamp_format` | `chrono` format string for the clock |
 | `show_progress_bar` | Draw the bottom progress line |

@@ -20,6 +20,7 @@ pub mod compose;
 pub mod coord;
 pub mod history;
 pub mod i18n;
+pub mod layout;
 pub mod link;
 pub mod net;
 pub mod pipeline;

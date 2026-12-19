@@ -19,6 +19,7 @@ use tlm_core::pipeline::{self, Event, PipelineParams};
 use tlm_core::settings::{
     HardwareAcceleration, OutputFormat, Settings, VideoCodec, MAX_TIMEOUT, MIN_TIMEOUT,
 };
+use tlm_core::layout::OutputLayout;
 use tlm_core::{coord, history, link::LinkMode, net, template, video};
 
 #[derive(Parser)]
@@ -68,9 +69,16 @@ enum Command {
         #[arg(long)]
         end: Option<String>,
 
-        /// Output folder (overrides template)
+        /// Output folder (overrides template). Videos go to <out>/videos and
+        /// working files (frames, metadata) to <out>/temp
         #[arg(long)]
         out: Option<PathBuf>,
+
+        /// Finished video filename template, without extension. Placeholders:
+        /// {date}, {time}, {start}, {end}, {canvas}. Existing videos are never
+        /// overwritten (collisions get _2, _3, ...)
+        #[arg(long)]
+        name_template: Option<String>,
 
         /// Site domain override (e.g. pixmap.fun). Also selects the preset
         /// storage domain unless --storage is given.
@@ -215,7 +223,8 @@ enum Command {
     /// Replace identical frames in an existing output folder with links
     /// (hardlink like `ln`, symlink like `ln -s`, or copy)
     Relink {
-        /// Folder holding t1.png, t2.png, …
+        /// Output folder (uses <out>/temp when it holds frames, otherwise
+        /// frames directly in <out>)
         #[arg(long, short)]
         out: PathBuf,
 
@@ -280,6 +289,7 @@ pub fn dispatch() -> Option<i32> {
             start,
             end,
             out,
+            name_template,
             domain,
             storage,
             fps,
@@ -315,6 +325,7 @@ pub fn dispatch() -> Option<i32> {
             start,
             end,
             out,
+            name_template,
             domain,
             storage,
             fps,
@@ -354,7 +365,8 @@ fn cmd_relink(out: &Path, mode: Option<&str>) -> i32 {
         return 2;
     }
     let mode = mode.map(LinkMode::parse).unwrap_or(LinkMode::Auto);
-    match tlm_core::link::relink_identical_frames(out, mode) {
+    let frames_dir = OutputLayout::new(out).relink_dir();
+    match tlm_core::link::relink_identical_frames(&frames_dir, mode) {
         Ok(report) => {
             println!(
                 "Relinked {} of {} frame(s) [{}] — {:.1} MB now shared",
@@ -567,6 +579,7 @@ fn cmd_run(
     start: Option<String>,
     end: Option<String>,
     out: Option<PathBuf>,
+    name_template: Option<String>,
     domain: Option<String>,
     storage: Option<String>,
     fps: Option<i32>,
@@ -692,6 +705,9 @@ fn cmd_run(
         if let Some(preset) = tlm_core::settings::preset_storage_for_domain(&settings.domain) {
             settings.storage_domain = preset.to_string();
         }
+    }
+    if let Some(v) = name_template {
+        settings.video_name_template = v;
     }
     if let Some(v) = fps {
         settings.fps = v;
@@ -889,7 +905,7 @@ fn cmd_run(
                 linked,
                 secs / 60,
                 secs % 60,
-                output_folder.display()
+                OutputLayout::new(&output_folder).temp_dir().display()
             );
             return 0;
         }

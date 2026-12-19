@@ -430,6 +430,9 @@ pub struct Settings {
 
     #[serde(default, deserialize_with = "tolerant_enum")]
     pub output_format: OutputFormat,
+    /// Filename template for finished videos (without extension). Supports
+    /// `{date}`, `{time}`, `{start}`, `{end}` and `{canvas}`.
+    pub video_name_template: String,
     pub fps: i32,
     pub preview_limit: i32,
     #[serde(default, deserialize_with = "tolerant_enum")]
@@ -508,6 +511,7 @@ impl Default for Settings {
             hover_color: "#00b37e".into(),
 
             output_format: OutputFormat::Mp4,
+            video_name_template: crate::layout::DEFAULT_VIDEO_NAME_TEMPLATE.into(),
             fps: 30,
             preview_limit: 512,
             hardware_acceleration: HardwareAcceleration::Auto,
@@ -715,6 +719,12 @@ impl Settings {
             self.timestamp_format = "%Y-%m-%d %H:%M".into();
         }
         self.output_format = OutputFormat::parse(self.output_format.extension());
+        let template = self.video_name_template.trim();
+        if template.is_empty() {
+            self.video_name_template = crate::layout::DEFAULT_VIDEO_NAME_TEMPLATE.into();
+        } else if template.len() != self.video_name_template.len() {
+            self.video_name_template = template.to_string();
+        }
         if !is_valid_hex_color(&self.accent_color) {
             self.accent_color = "#00e6a0".into();
         }
@@ -890,6 +900,10 @@ mod tests {
         assert_eq!(json["max_concurrent_tiles"], 64);
         assert_eq!(json["timeout"], 30.0);
         assert_eq!(json["output_format"], "mp4");
+        assert_eq!(
+            json["video_name_template"],
+            crate::layout::DEFAULT_VIDEO_NAME_TEMPLATE
+        );
         assert_eq!(json["hardware_acceleration"], "auto");
         assert_eq!(json["video_codec"], "h264");
         assert_eq!(json["cache_ttl_days"], 7);
@@ -916,6 +930,10 @@ mod tests {
         assert_eq!(s.video_codec, VideoCodec::H265);
         // Fields absent from the file keep their defaults.
         assert_eq!(s.max_connections, 50);
+        assert_eq!(
+            s.video_name_template,
+            crate::layout::DEFAULT_VIDEO_NAME_TEMPLATE
+        );
     }
 
     #[test]
@@ -1097,5 +1115,20 @@ mod tests {
         assert!(!settings.contains('/'), "{settings}");
         let output = default_output_folder().to_string_lossy().into_owned();
         assert!(!output.contains('/'), "{output}");
+    }
+
+    #[test]
+    fn video_name_template_clamp_normalizes_empty_and_trims() {
+        let mut s = Settings::default();
+        s.video_name_template = "   ".into();
+        s.clamp();
+        assert_eq!(
+            s.video_name_template,
+            crate::layout::DEFAULT_VIDEO_NAME_TEMPLATE
+        );
+
+        s.video_name_template = "  my_{canvas}_{date}  ".into();
+        s.clamp();
+        assert_eq!(s.video_name_template, "my_{canvas}_{date}");
     }
 }

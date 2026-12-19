@@ -1020,6 +1020,7 @@ export component AppWindow inherits Window {
     in-out property <string> str-frame-skip: "Frame skip";
     in-out property <string> str-link-mode: "Unchanged frames";
     in-out property <string> str-output-format: "Output format";
+    in-out property <string> str-video-name-template: "Video name template";
     in-out property <string> str-fps: "FPS";
     in-out property <string> str-video-codec: "Video codec";
     in-out property <string> str-hw-accel: "HW acceleration";
@@ -1059,6 +1060,7 @@ export component AppWindow inherits Window {
     in-out property <string> desc-frame-skip: "";
     in-out property <string> desc-link-mode: "";
     in-out property <string> desc-output-format: "";
+    in-out property <string> desc-video-name-template: "";
     in-out property <string> desc-fps: "";
     in-out property <string> desc-video-codec: "";
     in-out property <string> desc-hw-accel: "";
@@ -1189,6 +1191,7 @@ export component AppWindow inherits Window {
     in-out property <int> draft-frame-skip: 0;
     in-out property <int> draft-link-mode: 0;
     in-out property <int> draft-output-format: 0;
+    in-out property <string> draft-video-name-template: "timelapse_{date}_{time}";
     in-out property <int> draft-fps: 30;
     in-out property <int> draft-video-codec: 0;
     in-out property <int> draft-hw-accel: 0;
@@ -3231,6 +3234,19 @@ export component AppWindow inherits Window {
                                                     model: ["mp4", "mkv", "webm", "mov", "avi"];
                                                     current-index <=> draft-output-format;
                                                     selected(v) => { setting-desc = desc-output-format; }
+                                                }
+                                            }
+
+                                            SettingRow {
+                                                label: str-video-name-template;
+                                                description: desc-video-name-template;
+                                                describe(d) => { setting-desc = d; }
+                                                LineEdit {
+                                                    width: 240px;
+                                                    height: 34px;
+                                                    text <=> draft-video-name-template;
+                                                    placeholder-text: "timelapse_{date}_{time}";
+                                                    edited(t) => { setting-desc = desc-video-name-template; }
                                                 }
                                             }
 

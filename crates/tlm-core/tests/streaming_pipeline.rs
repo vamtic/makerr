@@ -101,17 +101,23 @@ async fn streaming_run_writes_video_and_keeps_pngs_by_default() {
     assert_eq!(result.frames, 2, "day base + one snapshot");
     assert!(!result.cancelled);
     let video = result.video_path.expect("streaming produced a video path");
-    assert_eq!(video, out_dir.path().join("timelapse.mp4"));
+    assert_eq!(video.parent(), Some(out_dir.path().join("videos").as_path()));
+    let file_name = video.file_name().unwrap().to_string_lossy();
+    assert!(file_name.starts_with("timelapse_") && file_name.ends_with(".mp4"));
     let meta = std::fs::metadata(&video).expect("video exists");
     assert!(meta.len() > 0, "video file is empty");
 
-    // The new default keeps the intermediate frames alongside the video.
-    let pngs: Vec<_> = std::fs::read_dir(out_dir.path())
+    // The new default keeps the intermediate frames in temp/.
+    let pngs: Vec<_> = std::fs::read_dir(out_dir.path().join("temp"))
         .unwrap()
         .flatten()
         .filter(|e| e.file_name().to_string_lossy().ends_with(".png"))
         .collect();
     assert_eq!(pngs.len(), 2, "expected retained PNG frames: {pngs:?}");
+    assert!(
+        !out_dir.path().join("temp").join("timelapse_partial.mp4").exists(),
+        "partial video must be moved out of temp"
+    );
 
     // The file is a real MP4 container rather than a truncated stream.
     let head = std::fs::read(&video).unwrap();
@@ -138,7 +144,7 @@ async fn streaming_run_writes_video_and_keeps_pngs_by_default() {
         .await
         .expect("video-only streaming pipeline succeeds");
     assert!(video_only_result.video_path.is_some());
-    let video_only_pngs = std::fs::read_dir(out_video_only.path())
+    let video_only_pngs = std::fs::read_dir(out_video_only.path().join("temp"))
         .unwrap()
         .flatten()
         .filter(|e| e.file_name().to_string_lossy().ends_with(".png"))
@@ -146,6 +152,11 @@ async fn streaming_run_writes_video_and_keeps_pngs_by_default() {
     assert_eq!(
         video_only_pngs, 0,
         "save_png_sequence=false must write no PNGs"
+    );
+    let video_only_video = video_only_result.video_path.unwrap();
+    assert_eq!(
+        video_only_video.parent(),
+        Some(out_video_only.path().join("videos").as_path())
     );
 
     // Second pass: a 9:16 export with every studio effect enabled. This pins
@@ -206,6 +217,10 @@ async fn streaming_run_writes_video_and_keeps_pngs_by_default() {
         .await
         .expect("social streaming pipeline succeeds");
     let social_video = social_result.video_path.expect("social video path");
+    assert_eq!(
+        social_video.parent(),
+        Some(out_social.path().join("videos").as_path())
+    );
     assert!(std::fs::metadata(&social_video).unwrap().len() > 0);
     let head = std::fs::read(&social_video).unwrap();
     assert_eq!(&head[4..8], b"ftyp");

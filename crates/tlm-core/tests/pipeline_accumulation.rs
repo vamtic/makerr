@@ -54,6 +54,7 @@ fn pixel(path: &Path, x: u32, y: u32) -> Rgba<u8> {
 async fn snapshot_frames_accumulate_and_unchanged_frames_are_linked() {
     let cache_dir = tempfile::tempdir().expect("cache tempdir");
     let out_dir = tempfile::tempdir().expect("out tempdir");
+    let temp_dir = out_dir.path().join("temp");
     // Safe here: this test binary contains no other test that touches the cache
     // root.
     std::env::set_var(tlm_core::cache::CACHE_DIR_ENV, cache_dir.path());
@@ -118,9 +119,9 @@ async fn snapshot_frames_accumulate_and_unchanged_frames_are_linked() {
     assert_eq!(result.frames, 3, "day base + two snapshots");
     assert!(!result.cancelled);
 
-    let t1 = out_dir.path().join("t1.png");
-    let t2 = out_dir.path().join("t2.png");
-    let t3 = out_dir.path().join("t3.png");
+    let t1 = temp_dir.join("t1.png");
+    let t2 = temp_dir.join("t2.png");
+    let t3 = temp_dir.join("t3.png");
 
     // Frame 1: the day base.
     assert_eq!(pixel(&t1, 0, 0), Rgba([1, 2, 3, 255]));

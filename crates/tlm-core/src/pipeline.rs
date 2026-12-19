@@ -14,6 +14,8 @@
 //! - `--resume` reuses existing `t*.png` frames and their numbering. Resume
 //!   restarts the unfinished day at its base, because the per-snapshot pixel
 //!   masks needed for correct cumulative composition are not stored on disk.
+//! - Working files live in `<out_dir>/temp`; finished videos are never
+//!   overwritten and go to `<out_dir>/videos`.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -31,6 +33,7 @@ use crate::compose::{self, OverlayOutcome, TileCoord};
 use crate::coord::{self, Region};
 use crate::history::{self, CanvasInfo};
 use crate::i18n::{tf, LogLevel};
+use crate::layout::{OutputLayout, VideoNameContext};
 use crate::link::{self, LinkKind, LinkMode};
 use crate::net::{self, Client};
 use crate::settings::Settings;
@@ -247,7 +250,9 @@ struct PendingSave {
 }
 
 /// Runs the full download pipeline. Emits progress on `events` and honors
-/// `cancel`. Frame files land in `params.out_dir` as `t1.png`, `t2.png`, …
+/// `cancel`. `params.out_dir` is the output root; frame files land in
+/// `<out_dir>/temp` as `t1.png`, `t2.png`, … and a finished video in
+/// `<out_dir>/videos`.
 pub async fn run_pipeline(
     params: PipelineParams,
     events: mpsc::UnboundedSender<Event>,
@@ -522,11 +527,13 @@ pub async fn run_pipeline(
     );
 
     // ---- output folder prep ----------------------------------------------
-    std::fs::create_dir_all(&params.out_dir)
-        .map_err(|e| PipelineError::Fatal(format!("{}: {e}", params.out_dir.display())))?;
+    let layout = OutputLayout::new(&params.out_dir);
+    let temp_dir = layout.temp_dir();
+    std::fs::create_dir_all(&temp_dir)
+        .map_err(|e| PipelineError::Fatal(format!("{}: {e}", temp_dir.display())))?;
     if !params.resume || settings.stream_video {
-        clean_frames(&params.out_dir);
-        write_metadata(&params.out_dir, &params, &region)?;
+        clean_frames(&temp_dir);
+        write_metadata(&temp_dir, &params, &region)?;
     }
 
     // ---- rendering mode ---------------------------------------------------
@@ -557,9 +564,11 @@ pub async fn run_pipeline(
     let preview_stride = ((total_frames / 180).max(1)) as usize;
 
     let mut stream_encoder: Option<AsyncStreamEncoder> = if streaming {
-        let output_path = params
-            .out_dir
-            .join(format!("timelapse.{}", settings.output_format.extension()));
+        let output_path = temp_dir.join(format!(
+            "timelapse_partial.{}",
+            settings.output_format.extension()
+        ));
+        let _ = std::fs::remove_file(&output_path);
         let audio_track = crate::studio::audio::resolve_track(&settings.audio_path);
         if !settings.audio_path.trim().is_empty() && audio_track.is_none() {
             emit_log(
@@ -593,7 +602,7 @@ pub async fn run_pipeline(
     let mut current = CanvasState::default();
     let mut resume_skip = 0usize;
     if resume_enabled {
-        let (skip, last_frame) = prepare_resume(&params.out_dir, &params, &region, &work, &events);
+        let (skip, last_frame) = prepare_resume(&temp_dir, &params, &region, &work, &events);
         resume_skip = skip;
         if let Some(img) = last_frame {
             current.install(img, tile_coords.len());
@@ -655,14 +664,14 @@ pub async fn run_pipeline(
                 .ok();
         }
 
-        let frame_path = params.out_dir.join(format!("t{frame_index}.png"));
+        let frame_path = temp_dir.join(format!("t{frame_index}.png"));
 
         // Top up the prefetch window.
         let limit = work.len().min(i + 1 + prefetch_lookahead);
         while next_prefetch < limit {
             let idx = next_prefetch;
             next_prefetch += 1;
-            let fp = params.out_dir.join(format!("t{}.png", idx as i64 + 1));
+            let fp = temp_dir.join(format!("t{}.png", idx as i64 + 1));
             if resume_enabled && fp.exists() {
                 continue;
             }
@@ -863,7 +872,7 @@ pub async fn run_pipeline(
                     // e.g. on exFAT where hardlinks are unsupported, and on
                     // Windows with Developer Mode) and only then to a byte
                     // copy.
-                    let prev_path = params.out_dir.join(format!("t{}.png", frame_index - 1));
+                    let prev_path = temp_dir.join(format!("t{}.png", frame_index - 1));
                     // An unchanged frame is linked to the file of the frame it
                     // matches, which may still be encoding: wait for just that
                     // pending save (and any earlier ones already finished), not
@@ -1003,7 +1012,27 @@ pub async fn run_pipeline(
             None
         } else {
             match encoder.finish().await {
-                Ok(result) => Some(result.output_path),
+                Ok(result) => {
+                    let ctx = VideoNameContext::now(
+                        &params.canvas_id,
+                        params.start,
+                        params.end,
+                    );
+                    match layout.finalize_video(
+                        &result.output_path,
+                        &settings.video_name_template,
+                        &ctx,
+                        settings.output_format.extension(),
+                    ) {
+                        Ok(final_path) => Some(final_path),
+                        Err(e) => {
+                            let _ = std::fs::remove_file(&result.output_path);
+                            return Err(PipelineError::Fatal(format!(
+                                "video finalize: {e}"
+                            )));
+                        }
+                    }
+                }
                 Err(e) => return Err(PipelineError::Fatal(e.to_string())),
             }
         }
@@ -1988,6 +2017,8 @@ mod tests {
             bg_color: Some(0),
             day_timestamps: None,
         };
+        let frames_dir = dir.path().join("temp");
+        std::fs::create_dir_all(&frames_dir).unwrap();
         let meta = serde_json::json!({
             "canvasId": "c",
             "x": 0,
@@ -1999,13 +2030,13 @@ mod tests {
             "frameSkip": 0,
         });
         std::fs::write(
-            dir.path().join("metadata.json"),
+            frames_dir.join("metadata.json"),
             serde_json::to_vec(&meta).unwrap(),
         )
         .unwrap();
         let (tx, _rx) = mpsc::unbounded_channel();
         assert!(
-            warn_if_metadata_mismatch(dir.path(), &params, &region, &tx),
+            warn_if_metadata_mismatch(&frames_dir, &params, &region, &tx),
             "resuming with a different start date must be refused"
         );
 
@@ -2020,12 +2051,12 @@ mod tests {
             "frameSkip": 0,
         });
         std::fs::write(
-            dir.path().join("metadata.json"),
+            frames_dir.join("metadata.json"),
             serde_json::to_vec(&matching).unwrap(),
         )
         .unwrap();
         assert!(!warn_if_metadata_mismatch(
-            dir.path(),
+            &frames_dir,
             &params,
             &region,
             &tx
@@ -2081,23 +2112,31 @@ mod tests {
                 is_base: false,
             },
         ];
+        let frames_dir = dir.path().join("temp");
+        std::fs::create_dir_all(&frames_dir).unwrap();
         let img = RgbaImage::from_pixel(4, 4, image::Rgba([1, 2, 3, 255]));
         for n in 1..=4 {
-            compose::save_png(&img, &dir.path().join(format!("t{n}.png")), -1).unwrap();
+            compose::save_png(&img, &frames_dir.join(format!("t{n}.png")), -1).unwrap();
         }
+        // A finished video and legacy root frame must stay untouched.
+        std::fs::create_dir_all(dir.path().join("videos")).unwrap();
+        std::fs::write(dir.path().join("videos").join("keep.mp4"), b"keep").unwrap();
+        std::fs::write(dir.path().join("t99.png"), b"legacy").unwrap();
 
         let (tx, _rx) = mpsc::unbounded_channel();
-        let (count, last) = prepare_resume(dir.path(), &params, &region, &work, &tx);
+        let (count, last) = prepare_resume(&frames_dir, &params, &region, &work, &tx);
         assert_eq!(
             count, 3,
             "the unfinished day must restart from its base (frame 4), not mid-day"
         );
         assert!(last.is_some());
         assert!(
-            !dir.path().join("t4.png").exists(),
+            !frames_dir.join("t4.png").exists(),
             "frames from the unfinished day must be removed so numbering stays aligned"
         );
-        assert!(dir.path().join("t3.png").exists());
+        assert!(frames_dir.join("t3.png").exists());
+        assert_eq!(std::fs::read(dir.path().join("videos").join("keep.mp4")).unwrap(), b"keep");
+        assert_eq!(std::fs::read(dir.path().join("t99.png")).unwrap(), b"legacy");
     }
 
     /// A corrupt API canvas size must not make the pipeline allocate an
@@ -2246,8 +2285,10 @@ mod tests {
             bg_color: Some(0x102030),
             day_timestamps: None,
         };
-        write_metadata(dir.path(), &params, &params.region).unwrap();
-        let raw = std::fs::read_to_string(dir.path().join("metadata.json")).unwrap();
+        let frames_dir = dir.path().join("temp");
+        std::fs::create_dir_all(&frames_dir).unwrap();
+        write_metadata(&frames_dir, &params, &params.region).unwrap();
+        let raw = std::fs::read_to_string(frames_dir.join("metadata.json")).unwrap();
         let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(v["canvasId"], "abc");
         assert_eq!(v["x"], -10);

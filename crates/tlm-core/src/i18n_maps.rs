@@ -84,6 +84,11 @@ pub static ENGLISH: &[(&str, &str)] = &[
     ("accent_color", "Accent Color"),
     ("hover_color", "Hover Color"),
     ("output_format", "Output Format"),
+    ("video_name_template", "Video name template"),
+    (
+        "desc_video_name_template",
+        "File name for finished videos, without extension. Placeholders: {date}, {time}, {start}, {end}, {canvas}. Existing videos are never overwritten.",
+    ),
     ("fps", "FPS"),
     ("frame_skip", "Frame Skip"),
     ("area_preview", "Area Preview"),
@@ -471,6 +476,11 @@ pub static HUNGARIAN: &[(&str, &str)] = &[
     ("accent_color", "Kiemelő szín"),
     ("hover_color", "Lebegő szín"),
     ("output_format", "Kimeneti formátum"),
+    ("video_name_template", "Videó névsablon"),
+    (
+        "desc_video_name_template",
+        "A kész videók fájlneve kiterjesztés nélkül. Helyőrzők: {date}, {time}, {start}, {end}, {canvas}. A meglévő videók soha nem íródnak felül.",
+    ),
     ("fps", "Képkocka/mp"),
     ("frame_skip", "Képkocka kihagyás"),
     ("area_preview", "Terület előnézet"),

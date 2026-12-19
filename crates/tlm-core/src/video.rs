@@ -11,6 +11,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio_util::sync::CancellationToken;
 
 use crate::i18n::{tf, LogLevel};
+use crate::layout::{OutputLayout, VideoNameContext};
 use crate::settings::{HardwareAcceleration, OutputFormat, Settings, VideoCodec};
 
 /// Progress events for encoding.
@@ -558,7 +559,9 @@ pub fn collect_frames(out_dir: &Path) -> Result<(Vec<PathBuf>, i64), CompileErro
     Ok((paths, max_num))
 }
 
-/// Runs ffmpeg over the frames in `out_dir`, streaming progress.
+/// Runs ffmpeg over the frames in `<out_dir>/temp` (falling back to legacy
+/// frames directly in `out_dir`) and moves the finished video into
+/// `<out_dir>/videos` without overwriting existing videos.
 pub async fn compile(
     settings: &Settings,
     out_dir: &Path,
@@ -577,7 +580,9 @@ pub async fn compile(
 
     let ffmpeg = find_ffmpeg().ok_or_else(|| CompileError::Fatal(tf("ffmpeg_not_found", &[])))?;
 
-    let (_, max_num) = collect_frames(out_dir)?;
+    let layout = OutputLayout::new(out_dir);
+    let frames_dir = layout.frames_dir_for_compile();
+    let (_, max_num) = collect_frames(&frames_dir)?;
     events
         .send(EncodeEvent::Progress {
             frame: 0,
@@ -586,17 +591,20 @@ pub async fn compile(
         .ok();
 
     let format = settings.output_format;
-    let abs_out_dir = std::path::absolute(out_dir).unwrap_or_else(|_| out_dir.to_path_buf());
-    let out_path = abs_out_dir.join(format!("timelapse.{}", format.extension()));
+    let temp_dir = layout.temp_dir();
+    std::fs::create_dir_all(&temp_dir)?;
+    let abs_temp = std::path::absolute(&temp_dir).unwrap_or_else(|_| temp_dir.clone());
+    let partial_path = abs_temp.join(format!("timelapse_partial.{}", format.extension()));
+    let _ = std::fs::remove_file(&partial_path);
 
     let mut plan = select_encoder(settings);
     let mut hardware_fallback_done = false;
     loop {
-        let args = build_ffmpeg_args(&plan, settings, &out_path);
+        let args = build_ffmpeg_args(&plan, settings, &partial_path);
 
         let mut cmd = tokio::process::Command::new(&ffmpeg);
         cmd.args(&args)
-            .current_dir(out_dir)
+            .current_dir(&frames_dir)
             .env("APPIMAGE_EXTRACT_AND_RUN", "1")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -680,6 +688,7 @@ pub async fn compile(
                 }
             }
             let _ = stderr_task.await;
+            let _ = std::fs::remove_file(&partial_path);
             events
                 .send(EncodeEvent::Log(
                     LogLevel::Warning,
@@ -687,7 +696,7 @@ pub async fn compile(
                 ))
                 .ok();
             return Ok(CompileResult {
-                output_path: out_path,
+                output_path: partial_path,
                 cancelled: true,
             });
         }
@@ -697,6 +706,19 @@ pub async fn compile(
         let stderr_text = stderr_task.await.unwrap_or_default();
 
         if status.success() {
+            let ctx = VideoNameContext::from_frames_dir(&frames_dir);
+            let final_path = match layout.finalize_video(
+                &partial_path,
+                &settings.video_name_template,
+                &ctx,
+                format.extension(),
+            ) {
+                Ok(path) => path,
+                Err(e) => {
+                    let _ = std::fs::remove_file(&partial_path);
+                    return Err(CompileError::Io(e));
+                }
+            };
             events
                 .send(EncodeEvent::Progress {
                     frame: max_num,
@@ -706,12 +728,12 @@ pub async fn compile(
             events
                 .send(EncodeEvent::Log(
                     LogLevel::Success,
-                    tf("timelapse_created", &[&out_path.to_string_lossy()]),
+                    tf("timelapse_created", &[&final_path.to_string_lossy()]),
                 ))
                 .ok();
             events.send(EncodeEvent::Status(tf("ready", &[]))).ok();
             return Ok(CompileResult {
-                output_path: out_path,
+                output_path: final_path,
                 cancelled: false,
             });
         }
@@ -729,13 +751,14 @@ pub async fn compile(
                 ))
                 .ok();
             // Remove the partial file so the retry starts cleanly.
-            let _ = std::fs::remove_file(&out_path);
+            let _ = std::fs::remove_file(&partial_path);
             let mut fallback = settings.clone();
             fallback.hardware_acceleration = HardwareAcceleration::None;
             plan = select_encoder(&fallback);
             continue;
         }
 
+        let _ = std::fs::remove_file(&partial_path);
         return Err(CompileError::FFmpeg(tf(
             "ffmpeg_error",
             &[tail_chars(stderr_text.trim(), 4000)],
