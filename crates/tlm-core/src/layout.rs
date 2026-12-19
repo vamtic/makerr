@@ -68,7 +68,12 @@ impl OutputLayout {
     }
 
     /// Final path for a video, avoiding overwrites of existing files.
-    pub fn unique_video_path(&self, template: &str, ctx: &VideoNameContext, extension: &str) -> PathBuf {
+    pub fn unique_video_path(
+        &self,
+        template: &str,
+        ctx: &VideoNameContext,
+        extension: &str,
+    ) -> PathBuf {
         let videos = self.videos_dir();
         let stem = render_video_stem(template, ctx);
         let mut n = 1u32;
@@ -132,9 +137,7 @@ pub fn dir_has_frames(dir: &Path) -> bool {
         name.starts_with('t')
             && name.ends_with(".png")
             && name.len() > 5
-            && name[1..name.len() - 4]
-                .parse::<i64>()
-                .is_ok_and(|n| n > 0)
+            && name[1..name.len() - 4].parse::<i64>().is_ok_and(|n| n > 0)
     })
 }
 
@@ -227,7 +230,8 @@ pub fn render_video_stem(template: &str, ctx: &VideoNameContext) -> String {
 pub fn sanitize_video_stem(input: &str) -> String {
     let mut cleaned = String::with_capacity(input.len());
     for ch in input.chars() {
-        let invalid = ch.is_control() || matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*');
+        let invalid =
+            ch.is_control() || matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*');
         if invalid {
             cleaned.push('_');
         } else {
@@ -253,7 +257,12 @@ fn trimmed_stem(s: &str) -> String {
 }
 
 fn is_windows_reserved(stem: &str) -> bool {
-    let base = stem.split('.').next().unwrap_or("").trim().to_ascii_uppercase();
+    let base = stem
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_uppercase();
     if matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL") {
         return true;
     }
@@ -322,21 +331,24 @@ mod tests {
     fn sanitizes_invalid_characters_and_reserved_names() {
         let mut c = ctx();
         c.canvas = "a/b:c*?\"<>|".into();
-        assert_eq!(
-            render_video_stem("x_{canvas}_y", &c),
-            "x_a_b_c_______y"
-        );
+        assert_eq!(render_video_stem("x_{canvas}_y", &c), "x_a_b_c_______y");
         assert_eq!(sanitize_video_stem("CON"), "_CON");
         assert_eq!(sanitize_video_stem("com1.txt"), "_com1.txt");
         assert_eq!(sanitize_video_stem(" ... "), "");
         assert_eq!(sanitize_video_stem("a\u{0001}b"), "a_b");
-        assert_eq!(render_video_stem("...", &ctx()), "timelapse_20261219_153045");
+        assert_eq!(
+            render_video_stem("...", &ctx()),
+            "timelapse_20261219_153045"
+        );
     }
 
     #[test]
     fn truncates_long_names() {
         let long = "x".repeat(300);
-        assert_eq!(sanitize_video_stem(&long).chars().count(), MAX_VIDEO_STEM_CHARS);
+        assert_eq!(
+            sanitize_video_stem(&long).chars().count(),
+            MAX_VIDEO_STEM_CHARS
+        );
     }
 
     #[test]
@@ -350,14 +362,18 @@ mod tests {
         let partial1 = layout.temp_dir().join("partial1.mp4");
         fs::create_dir_all(layout.temp_dir()).unwrap();
         fs::write(&partial1, b"new video 1").unwrap();
-        let final1 = layout.finalize_video(&partial1, "clip", &ctx(), "mp4").unwrap();
+        let final1 = layout
+            .finalize_video(&partial1, "clip", &ctx(), "mp4")
+            .unwrap();
         assert_eq!(final1, layout.videos_dir().join("clip_2.mp4"));
         assert!(!partial1.exists());
         assert_eq!(fs::read(&existing).unwrap(), b"old video");
         assert_eq!(fs::read(&final1).unwrap(), b"new video 1");
 
         fs::write(&partial1, b"new video 2").unwrap();
-        let final2 = layout.finalize_video(&partial1, "clip", &ctx(), "mp4").unwrap();
+        let final2 = layout
+            .finalize_video(&partial1, "clip", &ctx(), "mp4")
+            .unwrap();
         assert_eq!(final2, layout.videos_dir().join("clip_3.mp4"));
         assert!(!partial1.exists());
     }

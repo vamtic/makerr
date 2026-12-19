@@ -1013,11 +1013,7 @@ pub async fn run_pipeline(
         } else {
             match encoder.finish().await {
                 Ok(result) => {
-                    let ctx = VideoNameContext::now(
-                        &params.canvas_id,
-                        params.start,
-                        params.end,
-                    );
+                    let ctx = VideoNameContext::now(&params.canvas_id, params.start, params.end);
                     match layout.finalize_video(
                         &result.output_path,
                         &settings.video_name_template,
@@ -1027,9 +1023,7 @@ pub async fn run_pipeline(
                         Ok(final_path) => Some(final_path),
                         Err(e) => {
                             let _ = std::fs::remove_file(&result.output_path);
-                            return Err(PipelineError::Fatal(format!(
-                                "video finalize: {e}"
-                            )));
+                            return Err(PipelineError::Fatal(format!("video finalize: {e}")));
                         }
                     }
                 }
@@ -2135,8 +2129,14 @@ mod tests {
             "frames from the unfinished day must be removed so numbering stays aligned"
         );
         assert!(frames_dir.join("t3.png").exists());
-        assert_eq!(std::fs::read(dir.path().join("videos").join("keep.mp4")).unwrap(), b"keep");
-        assert_eq!(std::fs::read(dir.path().join("t99.png")).unwrap(), b"legacy");
+        assert_eq!(
+            std::fs::read(dir.path().join("videos").join("keep.mp4")).unwrap(),
+            b"keep"
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("t99.png")).unwrap(),
+            b"legacy"
+        );
     }
 
     /// A corrupt API canvas size must not make the pipeline allocate an

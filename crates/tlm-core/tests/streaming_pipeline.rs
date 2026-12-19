@@ -101,7 +101,10 @@ async fn streaming_run_writes_video_and_keeps_pngs_by_default() {
     assert_eq!(result.frames, 2, "day base + one snapshot");
     assert!(!result.cancelled);
     let video = result.video_path.expect("streaming produced a video path");
-    assert_eq!(video.parent(), Some(out_dir.path().join("videos").as_path()));
+    assert_eq!(
+        video.parent(),
+        Some(out_dir.path().join("videos").as_path())
+    );
     let file_name = video.file_name().unwrap().to_string_lossy();
     assert!(file_name.starts_with("timelapse_") && file_name.ends_with(".mp4"));
     let meta = std::fs::metadata(&video).expect("video exists");
@@ -115,7 +118,11 @@ async fn streaming_run_writes_video_and_keeps_pngs_by_default() {
         .collect();
     assert_eq!(pngs.len(), 2, "expected retained PNG frames: {pngs:?}");
     assert!(
-        !out_dir.path().join("temp").join("timelapse_partial.mp4").exists(),
+        !out_dir
+            .path()
+            .join("temp")
+            .join("timelapse_partial.mp4")
+            .exists(),
         "partial video must be moved out of temp"
     );
 

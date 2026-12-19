@@ -15,11 +15,11 @@ use clap::{Parser, Subcommand};
 use tokio_util::sync::CancellationToken;
 
 use tlm_core::i18n::{set_language, LogLevel};
+use tlm_core::layout::OutputLayout;
 use tlm_core::pipeline::{self, Event, PipelineParams};
 use tlm_core::settings::{
     HardwareAcceleration, OutputFormat, Settings, VideoCodec, MAX_TIMEOUT, MIN_TIMEOUT,
 };
-use tlm_core::layout::OutputLayout;
 use tlm_core::{coord, history, link::LinkMode, net, template, video};
 
 #[derive(Parser)]
